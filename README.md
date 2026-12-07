@@ -8,14 +8,15 @@ Built with Python + [pywebview](https://pywebview.flowrl.com/) on Microsoft Edge
 
 ## Features
 
-- **Play**: launch through Steam (or directly for GOG) with a startup animation you can skip or turn off. Closes itself on Play to free memory, if you want.
+- **Play**: launch through Steam (or directly for GOG) after a short logo intro you can skip or turn off. Closes itself on Play to free memory, if you want.
 - **Library**: every installed mod as a card with its Nexus thumbnail. Turn mods on or off without deleting them, search, filter by group, see which mods overwrite each other's files, uninstall cleanly (replaced files are restored).
 - **Profiles**: save the mods that are on as a loadout and switch between loadouts in one click. A built-in *Vanilla* profile turns everything off.
 - **Get mods**: paste Nexus mod or collection links (or open a list file). They are queued with their required mods first. Press Start, click *Slow download* on each page that opens, and Daemon downloads, installs and checks every file for you.
 - **Updates**: checks Nexus for newer files of the mods you have and queues the updates.
 - **Health**: reads the last game start's logs (RED4ext, ArchiveXL, TweakXL, Codeware, redscript), checks that all script mods compile, and shows which mods changed since you last played.
 - **Saves**: zip backups of your save folder (newest 8 kept) and one-click restore. Restoring backs up your current saves first.
-- **Backgrounds**: your own Cyberpunk screenshots and photo-mode shots, or the official Steam screenshots, fade slowly behind the app. Images are downloaded and cached on your PC when the app runs; none ship in this repo.
+- **Backgrounds**: official Cyberpunk 2077 screenshots from the Steam store fade slowly behind the app (optionally mixed with your own Steam screenshots). They are downloaded and cached on your PC when the app runs; none ship in this repo.
+- **Controller friendly**: d-pad or left stick moves a focus ring, A selects, B goes back, X turns the selected mod on or off, LB/RB switch pages, Menu plays, View toggles fullscreen, right stick scrolls. Arrow keys, Enter and Backspace do the same on a keyboard.
 - No console windows pop up while it works.
 
 > Daemon never clicks Nexus download buttons for you and does not get around Nexus Premium. Free accounts click *Slow download* once per file; everything after that click is automatic.
@@ -54,7 +55,7 @@ The result is `dist\Daemon\Daemon.exe`.
 launcher/
   app.py          window, background jobs, Nexus download handling, API for the page
   core/           installer, mod manager, Nexus queue, profiles, saves, settings
-  ui/             index.html, app.css, app.js, fonts (Rajdhani, Orbitron; SIL OFL)
+  ui/             index.html, app.css, app.js, gamepad.js, fonts (Rajdhani, Orbitron; SIL OFL)
 tests/ui_smoke.py opens the real window, visits every page, reports JavaScript errors
 tools/make_icon.py draws assets/icon.ico
 ```

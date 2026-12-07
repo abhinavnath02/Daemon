@@ -102,28 +102,21 @@ const fmtWhen = w => w ? w.replace('T', '  ') : 'never';
 async function bootSequence(info) {
   const boot = $('#boot');
   if (!info.settings.intro) { boot.remove(); return; }
-  let skip = false;
-  boot.onclick = () => { skip = true; };
-  const lines = [
-    ['Uploading daemon', `v${info.version}`],
-    ['Scanning game install', info.problems.length ? '<i>attention</i>' : '<em>found</em>'],
-    ['Loading mod registry', '<em>ok</em>'],
-    ['Syncing Nexus uplink', '<em>ok</em>'],
-    ['Welcome back, choom', ''],
-  ];
-  await sleep(500);
-  for (let i = 0; i < lines.length && !skip; i++) {
-    const d = document.createElement('div');
-    d.innerHTML = `&gt; ${esc(lines[i][0])} ${lines[i][1] ? '… ' + lines[i][1] : ''}`;
-    $('#bootlines').appendChild(d);
-    $('#bootbar').style.width = ((i + 1) / lines.length * 100) + '%';
-    await sleep(230);
-  }
-  await sleep(skip ? 0 : 260);
+  /* the animation is pure CSS and starts with the page; wait for it unless skipped */
+  await new Promise(res => {
+    const left = Math.max(0, 2350 - performance.now());
+    const t = setTimeout(res, left);
+    const skip = () => { clearTimeout(t); res(); };
+    boot.addEventListener('click', skip, { once: true });
+    document.addEventListener('keydown', skip, { once: true });
+    bootSkip = skip;
+  });
+  bootSkip = null;
   boot.classList.add('out');
   await sleep(560);
   boot.remove();
 }
+let bootSkip = null;
 
 /* ---------- home ---------- */
 async function loadHome() {
@@ -132,8 +125,13 @@ async function loadHome() {
   play.classList.toggle('running', h.game_running);
   $('span', play).textContent = h.game_running ? 'RUNNING' : 'PLAY';
   const pr = $('#home-problems');
-  pr.hidden = !h.problems.length;
-  pr.innerHTML = h.problems.map(esc).join('<br>') + (h.problems.length ? ' <a href="#" data-go="settings" class="cy">Open settings</a>' : '');
+  if (h.problems.length) {
+    pr.innerHTML = h.problems.map(esc).join('<br>') + ' <a href="#" data-go="settings" class="cy">Open settings</a>';
+  } else if (!h.mods_total) {
+    pr.innerHTML = `No mods found in <b>${esc(h.data_dir)}</b>. If your mods are managed from another folder, pick it. ` +
+      '<button class="btn small" data-browse="data_dir" style="margin-left:8px">Choose mods folder…</button>';
+  }
+  pr.hidden = !h.problems.length && h.mods_total > 0;
   $('#home-tag').innerHTML = `<b>${h.mods_on}</b> of ${h.mods_total} mods on · profile <b>${esc(h.profile)}</b>` +
     (h.last_launch ? ` · last played ${esc(fmtWhen(h.last_launch))}` : '');
   $('#play-note').textContent = h.game_running ? 'The game is running.' : 'Launches through Steam with your mods.';
@@ -353,7 +351,7 @@ const SETTING_ROWS = [
   ['close_on_play', 'Close Daemon on Play', 'Frees memory while you play.', 'bool'],
   ['intro', 'Startup animation', 'Show the boot sequence when Daemon opens.', 'bool'],
   ['background', 'Background', 'Pictures that fade behind the app.', 'choice',
-    [['auto', 'Mine + official'], ['own', 'My screenshots'], ['official', 'Official'], ['off', 'Off']]],
+    [['official', 'Official'], ['auto', 'Official + my Steam shots'], ['own', 'My Steam shots'], ['off', 'Off']]],
 ];
 function settingsHtml(s) {
   return SETTING_ROWS.map(([k, t, d, kind, opts]) => `<div class="setrow"><div class="t"><b>${t}</b><span>${kind === 'path' ? esc(s[k] || 'Not set') : d}</span></div>
@@ -437,7 +435,7 @@ function wire() {
     else if (d.qretry) { await api.queue_retry(d.qretry); loadQueue(); }
     else if (d.qdrop) { const r = await api.queue_drop(d.qdrop); r ? toast(r, 'err') : loadQueue(); }
     else if (d.restore) { if (await ask('Restore this backup?', 'Your current saves are backed up first, then replaced with ' + d.restore + '.', 'Restore', true)) { await runJob('saves', await api.restore_saves(d.restore), 'Restoring saves'); loadSaves(); } }
-    else if (d.browse) { if (await api.browse(d.browse)) { toast('Saved.', 'ok'); loadSettings(); } }
+    else if (d.browse) { if (await api.browse(d.browse)) { toast('Saved.', 'ok'); state.page === 'home' ? loadHome() : loadSettings(); } }
     else if (t.parentElement && t.parentElement.dataset.choice) {
       const k = t.parentElement.dataset.choice; await api.set_setting(k, d.v);
       $$('button', t.parentElement).forEach(b => b.classList.toggle('on', b === t)); if (k === 'background') loadBackgrounds(true); }
@@ -500,6 +498,7 @@ async function statusLoop() {
 async function start() {
   api = window.pywebview.api;
   wire();
+  gpStart();
   state.boot = await api.boot();
   const intro = bootSequence(state.boot);
   setPage('home');

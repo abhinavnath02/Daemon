@@ -16,7 +16,7 @@ DEFAULTS = {
     'seven_zip': '',
     'close_on_play': True,
     'intro': True,
-    'background': 'auto',
+    'background': 'official',
     'last_good_launch': '',
 }
 

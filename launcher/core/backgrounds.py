@@ -1,4 +1,4 @@
-"""Background pictures: the player's own Cyberpunk screenshots, then official Steam screenshots cached on first use.
+"""Background pictures: official Steam store screenshots cached on first use, plus the player's Steam screenshots if chosen.
 
 Nothing is bundled: official screenshots are downloaded from Steam's public store API when the app runs.
 """
@@ -8,6 +8,7 @@ import json
 import os
 import pathlib
 import random
+import re
 import threading
 import urllib.request
 import winreg
@@ -22,19 +23,6 @@ _fetching = threading.Lock()
 _shrinking = threading.Lock()
 
 
-def _pictures_dirs():
-    out = []
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
-                            r'Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders') as k:
-            out.append(pathlib.Path(winreg.QueryValueEx(k, 'My Pictures')[0]))
-    except OSError:
-        pass
-    home = pathlib.Path.home()
-    out += [home / 'Pictures', home / 'OneDrive' / 'Pictures']
-    return list(dict.fromkeys(out))
-
-
 def _steam_dir():
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam') as k:
@@ -44,12 +32,8 @@ def _steam_dir():
 
 
 def own():
-    """Photo-mode shots (Pictures\\Cyberpunk 2077) and Steam screenshots of the game, newest first."""
+    """The player's Steam screenshots of the game (F12), newest first. Photo-mode shots are left out."""
     files = []
-    for d in _pictures_dirs():
-        folder = d / 'Cyberpunk 2077'
-        if folder.is_dir():
-            files += [p for p in folder.iterdir() if p.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp')]
     steam = _steam_dir()
     if steam and (steam / 'userdata').is_dir():
         files += list((steam / 'userdata').glob(f'*/760/remote/{STEAM_APP}/screenshots/*.jpg'))
@@ -155,7 +139,9 @@ def listing(source):
 
 def data_url(name):
     """One cached picture as a data: URL (the page is served over http, so it cannot read files directly)."""
-    p = (CACHE / name).resolve()
-    if CACHE.resolve() not in p.parents or p.suffix != '.jpg' or not p.is_file():
+    if not re.fullmatch(r'(own/)?[A-Za-z0-9_]+\.jpg', name or ''):
+        return ''  # only names listing() hands out; no paths
+    p = CACHE / name
+    if not p.is_file():
         return ''
     return 'data:image/jpeg;base64,' + base64.b64encode(p.read_bytes()).decode()

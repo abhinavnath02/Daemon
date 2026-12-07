@@ -253,6 +253,8 @@ class Api:
             (w.maximize if self._app.maximized else w.restore)()
         elif action == 'min':
             w.minimize()
+        elif action == 'full':
+            w.toggle_fullscreen()
         elif action == 'close':
             self._app.quit()
 
@@ -316,6 +318,7 @@ class Api:
             'updates': upd,
             'queued': sum(1 for q in nq.queue_view() if q['status'] == 'pending'),
             'problems': config.ready(self._app.settings),
+            'data_dir': str(cp.W),
         }
 
     def play(self):
@@ -493,7 +496,7 @@ class Api:
 
     # ---- backgrounds ----------------------------------------------------------------
     def backgrounds(self):
-        return backgrounds.listing(self._app.settings.get('background', 'auto'))
+        return backgrounds.listing(self._app.settings.get('background', 'official'))
 
     def background(self, name):
         return backgrounds.data_url(name)

@@ -10,16 +10,21 @@
 <div class="bgs" id="bgs"><div class="bgl"></div><div class="bgl"></div></div>
 
 <div class="boot" id="boot">
-  <div class="core">
-    <svg class="mark" viewBox="0 0 64 64" fill="none">
-      <path d="M8 8h34l14 14v34H22L8 42z" stroke="#f5e71b" stroke-width="2.5"/>
-      <path class="fill" fill-rule="evenodd" d="M20 18h15l9 9v10l-9 9H20zM26 24v16h7l5-5v-6l-5-5z" fill="#f5e71b"/>
-    </svg>
-    <div class="title">DAEMON<span>.EXE</span></div>
-    <div class="lines" id="bootlines"></div>
-    <div class="bootbar"><i id="bootbar"></i></div>
-  </div>
-  <div class="skip">CLICK TO SKIP</div>
+  <div class="halo"></div>
+  <div class="ring"></div><div class="ring r2"></div>
+  <svg class="mark" viewBox="0 0 64 64" fill="none">
+    <defs>
+      <clipPath id="badge"><path d="M8 8h34l14 14v34H22L8 42z"/></clipPath>
+      <linearGradient id="shine" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <path class="plate" d="M8 8h34l14 14v34H22L8 42z" fill="#0b0d13"/>
+    <path class="frame" d="M8 8h34l14 14v34H22L8 42z" stroke="#f5e71b" stroke-width="2.5" stroke-linejoin="miter"/>
+    <path class="letter" fill-rule="evenodd" d="M20 18h15l9 9v10l-9 9H20zM26 24v16h7l5-5v-6l-5-5z" fill="#f5e71b"/>
+    <g clip-path="url(#badge)"><rect class="sheen" x="-30" y="-10" width="22" height="90" fill="url(#shine)" transform="skewX(-20)"/></g>
+  </svg>
 </div>
 
 <div class="titlebar">
@@ -153,6 +158,7 @@
 
 <div class="modal-bg" id="modal"><div class="modal panel" id="modal-box"></div></div>
 <div class="toasts" id="toasts"></div>
+<script src="gamepad.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
