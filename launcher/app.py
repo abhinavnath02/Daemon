@@ -1,4 +1,4 @@
-"""Night City Launcher: one window to play, manage, install and repair Cyberpunk 2077 mods."""
+"""Daemon: one window to play, manage, install and repair Cyberpunk 2077 mods."""
 import json
 import os
 import pathlib
@@ -14,7 +14,7 @@ import webview
 from webview.platforms import edgechromium
 
 from . import __version__
-from .core import atelier, config, installer as cp, manager, nexusqueue as nq, profiles, saves
+from .core import atelier, backgrounds, config, installer as cp, manager, nexusqueue as nq, profiles, saves
 
 UI = pathlib.Path(getattr(sys, '_MEIPASS', pathlib.Path(__file__).parent)) / ('launcher/ui' if hasattr(sys, '_MEIPASS') else 'ui')
 STEAM_ID = '1091500'
@@ -55,8 +55,8 @@ def _download_starting(self, sender, args):
 edgechromium.EdgeChrome.on_download_starting = _download_starting
 
 BAR = r'''(function (title, detail, colour) {
-  var b = document.getElementById('ncl-bar');
-  if (!b) { b = document.createElement('div'); b.id = 'ncl-bar'; document.documentElement.appendChild(b); }
+  var b = document.getElementById('daemon-bar');
+  if (!b) { b = document.createElement('div'); b.id = 'daemon-bar'; document.documentElement.appendChild(b); }
   b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#07080c;color:#e9ecf5;' +
     'font:14px "Segoe UI",sans-serif;padding:11px 18px;border-top:2px solid ' + colour + ';box-shadow:0 -6px 24px rgba(0,0,0,.6)';
   b.textContent = '';
@@ -491,6 +491,13 @@ class Api:
     def restore_saves(self, name):
         return self._start_job('saves', lambda job: {'notes': [saves.restore(name) or f'Restored {name}.']})
 
+    # ---- backgrounds ----------------------------------------------------------------
+    def backgrounds(self):
+        return backgrounds.listing(self._app.settings.get('background', 'auto'))
+
+    def background(self, name):
+        return backgrounds.data_url(name)
+
     # ---- settings -------------------------------------------------------------------
     def settings(self):
         return self._app.settings
@@ -530,7 +537,7 @@ class App:
         self._pic_lock = threading.Lock()
         self.api = Api(self)
         self.runner = Runner(self)
-        self.main = webview.create_window('Night City Launcher', url=str(UI / 'index.html'), js_api=self.api,
+        self.main = webview.create_window('Daemon', url=str(UI / 'index.html'), js_api=self.api,
                                           width=1280, height=800, min_size=(1040, 660), frameless=True,
                                           easy_drag=False, background_color='#07080c')
         self.nexus = webview.create_window('Nexus', html='<body style="background:#07080c"></body>',

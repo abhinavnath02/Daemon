@@ -2,19 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Night City Launcher</title>
+<title>Daemon</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <div class="backdrop"></div>
+<div class="bgs" id="bgs"><div class="bgl"></div><div class="bgl"></div></div>
 
 <div class="boot" id="boot">
   <div class="core">
     <svg class="mark" viewBox="0 0 64 64" fill="none">
       <path d="M8 8h34l14 14v34H22L8 42z" stroke="#f5e71b" stroke-width="2.5"/>
-      <path class="fill" d="M20 44V20h5l14 15V20h5v24h-5L25 29v15z" fill="#f5e71b"/>
+      <path class="fill" fill-rule="evenodd" d="M20 18h15l9 9v10l-9 9H20zM26 24v16h7l5-5v-6l-5-5z" fill="#f5e71b"/>
     </svg>
-    <div class="title">NIGHT CITY <span>LAUNCHER</span></div>
+    <div class="title">DAEMON<span>.EXE</span></div>
     <div class="lines" id="bootlines"></div>
     <div class="bootbar"><i id="bootbar"></i></div>
   </div>
@@ -22,7 +23,7 @@
 </div>
 
 <div class="titlebar">
-  <div class="brand">NC<b>//</b>LAUNCHER</div>
+  <div class="brand">DAEMON<b>//</b>CP2077</div>
   <div class="drag pywebview-drag-region"></div>
   <button class="winbtn" data-win="min" title="Minimize"><svg viewBox="0 0 12 12"><path d="M1 6h10" stroke="currentColor" stroke-width="1.2"/></svg></button>
   <button class="winbtn" data-win="max" title="Maximize"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
@@ -32,8 +33,8 @@
 <div class="shell">
   <nav>
     <div class="logo">
-      <svg viewBox="0 0 64 64" fill="none"><path d="M8 8h34l14 14v34H22L8 42z" stroke="#f5e71b" stroke-width="3"/><path d="M20 44V20h5l14 15V20h5v24h-5L25 29v15z" fill="#f5e71b"/></svg>
-      <div><div class="t1">NIGHT CITY</div><div class="t2">LAUNCHER</div></div>
+      <svg viewBox="0 0 64 64" fill="none"><path d="M8 8h34l14 14v34H22L8 42z" stroke="#f5e71b" stroke-width="3"/><path fill-rule="evenodd" d="M20 18h15l9 9v10l-9 9H20zM26 24v16h7l5-5v-6l-5-5z" fill="#f5e71b"/></svg>
+      <div><div class="t1">DAEMON</div><div class="t2">MOD LAUNCHER</div></div>
     </div>
     <div id="navlist"></div>
     <div class="navfoot"><span class="dot" id="gamedot"></span><span id="gametext">Game not running</span></div>

@@ -1,4 +1,4 @@
-"""Draws the launcher icon (the clipped-corner N mark) into assets/icon.ico. Needs Pillow."""
+"""Draws the launcher icon (the clipped-corner D mark) into assets/icon.ico. Needs Pillow."""
 import pathlib
 from PIL import Image, ImageDraw
 
@@ -12,8 +12,10 @@ def draw(size=256):
     d = ImageDraw.Draw(im)
     frame = [(4, 4), (44, 4), (60, 20), (60, 60), (20, 60), (4, 44)]
     d.polygon([(x * s, y * s) for x, y in frame], fill=BG, outline=YELLOW, width=max(2, int(3.2 * s)))
-    n = [(19, 46), (19, 18), (25, 18), (39, 34), (39, 18), (45, 18), (45, 46), (39, 46), (25, 30), (25, 46)]
-    d.polygon([(x * s, y * s) for x, y in n], fill=YELLOW)
+    outer = [(20, 18), (35, 18), (44, 27), (44, 37), (35, 46), (20, 46)]
+    inner = [(26, 24), (33, 24), (38, 29), (38, 35), (33, 40), (26, 40)]
+    d.polygon([(x * s, y * s) for x, y in outer], fill=YELLOW)
+    d.polygon([(x * s, y * s) for x, y in inner], fill=BG)
     return im
 
 

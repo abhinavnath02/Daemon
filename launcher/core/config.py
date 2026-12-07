@@ -1,11 +1,14 @@
-"""Paths and preferences, kept in %APPDATA%\\NightCityLauncher\\settings.json."""
+"""Paths and preferences, kept in %APPDATA%\\Daemon\\settings.json."""
 import json
 import os
 import pathlib
 import re
 import winreg
 
-APP_DIR = pathlib.Path(os.environ.get('APPDATA') or pathlib.Path.home()) / 'NightCityLauncher'
+_ROAMING = pathlib.Path(os.environ.get('APPDATA') or pathlib.Path.home())
+APP_DIR = _ROAMING / 'Daemon'
+if not APP_DIR.exists() and (_ROAMING / 'NightCityLauncher').is_dir():
+    (_ROAMING / 'NightCityLauncher').rename(APP_DIR)  # moved from the old name
 SETTINGS = APP_DIR / 'settings.json'
 DEFAULTS = {
     'game_dir': '',
@@ -13,6 +16,7 @@ DEFAULTS = {
     'seven_zip': '',
     'close_on_play': True,
     'intro': True,
+    'background': 'auto',
     'last_good_launch': '',
 }
 
@@ -59,7 +63,7 @@ def load():
     if not s['seven_zip']:
         s['seven_zip'] = guess_seven_zip()
     if not s['data_dir']:
-        s['data_dir'] = str(pathlib.Path.home() / 'Documents' / 'NightCityLauncher')
+        s['data_dir'] = str(pathlib.Path.home() / 'Documents' / 'Daemon')
     return s
 
 
@@ -69,7 +73,7 @@ def save(s):
 
 
 def ready(s):
-    """Plain-language problems that stop the launcher from managing mods."""
+    """Plain-language problems that stop Daemon from managing mods."""
     out = []
     if not (pathlib.Path(s['game_dir']) / 'bin' / 'x64' / 'Cyberpunk2077.exe').exists():
         out.append('Game folder not found. Set it in Settings.')

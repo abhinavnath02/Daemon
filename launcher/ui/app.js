@@ -1,5 +1,5 @@
 'use strict';
-/* Night City Launcher front end. Talks to Python through window.pywebview.api. */
+/* Daemon front end. Talks to Python through window.pywebview.api. */
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -82,6 +82,7 @@ async function runJob(name, started, title) {
 
 function setPage(p) {
   state.page = p;
+  document.body.classList.toggle('on-home', p === 'home');
   $$('.navitem').forEach(n => n.classList.toggle('on', n.dataset.p === p));
   $$('.page').forEach(s => s.classList.toggle('on', s.id === 'p-' + p));
   closeDrawer();
@@ -104,7 +105,7 @@ async function bootSequence(info) {
   let skip = false;
   boot.onclick = () => { skip = true; };
   const lines = [
-    ['Linking neural port', `v${info.version}`],
+    ['Uploading daemon', `v${info.version}`],
     ['Scanning game install', info.problems.length ? '<i>attention</i>' : '<em>found</em>'],
     ['Loading mod registry', '<em>ok</em>'],
     ['Syncing Nexus uplink', '<em>ok</em>'],
@@ -347,27 +348,31 @@ async function loadSaves() {
 /* ---------- settings & first run ---------- */
 const SETTING_ROWS = [
   ['game_dir', 'Game folder', 'Where Cyberpunk 2077 is installed.', 'path'],
-  ['data_dir', 'Launcher data', 'Downloaded archives, backups and the mod list live here.', 'path'],
+  ['data_dir', 'Daemon data', 'Downloaded archives, backups and the mod list live here.', 'path'],
   ['seven_zip', '7-Zip', 'Used to unpack .7z and .rar archives. Zip files work without it.', 'path'],
-  ['close_on_play', 'Close launcher on Play', 'Frees memory while you play.', 'bool'],
-  ['intro', 'Startup animation', 'Show the boot sequence when the launcher opens.', 'bool'],
+  ['close_on_play', 'Close Daemon on Play', 'Frees memory while you play.', 'bool'],
+  ['intro', 'Startup animation', 'Show the boot sequence when Daemon opens.', 'bool'],
+  ['background', 'Background', 'Pictures that fade behind the app.', 'choice',
+    [['auto', 'Mine + official'], ['own', 'My screenshots'], ['official', 'Official'], ['off', 'Off']]],
 ];
 function settingsHtml(s) {
-  return SETTING_ROWS.map(([k, t, d, kind]) => `<div class="setrow"><div class="t"><b>${t}</b><span>${kind === 'path' ? esc(s[k] || 'Not set') : d}</span></div>
-    ${kind === 'path' ? `<button class="btn small" data-browse="${k}">Change…</button>` : `<div class="switch${s[k] ? ' on' : ''}" data-setbool="${k}"></div>`}</div>`).join('');
+  return SETTING_ROWS.map(([k, t, d, kind, opts]) => `<div class="setrow"><div class="t"><b>${t}</b><span>${kind === 'path' ? esc(s[k] || 'Not set') : d}</span></div>
+    ${kind === 'path' ? `<button class="btn small" data-browse="${k}">Change…</button>`
+      : kind === 'choice' ? `<div class="seg" data-choice="${k}">${opts.map(([v, l]) => `<button data-v="${v}" class="${s[k] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
+      : `<div class="switch${s[k] ? ' on' : ''}" data-setbool="${k}"></div>`}</div>`).join('');
 }
 async function loadSettings() {
   const s = await api.settings();
-  $('#set-panel').innerHTML = settingsHtml(s) + `<div class="setrow"><div class="t"><b>Folders</b><span>Open the places the launcher uses.</span></div>
+  $('#set-panel').innerHTML = settingsHtml(s) + `<div class="setrow"><div class="t"><b>Folders</b><span>Open the places Daemon uses.</span></div>
     <button class="btn small" data-open="data">Data</button><button class="btn small" data-open="archives">Archives</button><button class="btn small" data-open="game">Game</button></div>
-    <div class="setrow"><div class="t"><b>About</b><span>Night City Launcher v${esc(state.boot.version)}. Free and open source. Not affiliated with CD PROJEKT RED or Nexus Mods.</span></div>
-    <button class="btn small" data-open="https://github.com/abhinavnath02/NightCityLauncher">GitHub</button></div>`;
+    <div class="setrow"><div class="t"><b>About</b><span>Daemon v${esc(state.boot.version)}. Free and open source. Not affiliated with CD PROJEKT RED or Nexus Mods.</span></div>
+    <button class="btn small" data-open="https://github.com/abhinavnath02/Daemon">GitHub</button></div>`;
 }
 
 async function firstRun() {
   const draw = async () => {
     const s = await api.settings();
-    const m = modal(`<h2>Welcome to Night City</h2><p>Check these folders. The launcher found what it could.</p>
+    const m = modal(`<h2>Welcome to Night City</h2><p>Check these folders. Daemon found what it could.</p>
       <div>${settingsHtml(s).split('<div class="setrow">').filter(x => x.includes('data-browse')).map(x => '<div class="setrow">' + x).join('')}</div>
       <div class="toolbar" style="justify-content:flex-end;margin:18px 0 0"><button class="btn primary" id="fr-done">Let's go</button></div>`);
     $$('[data-browse]', m).forEach(b => b.onclick = async () => { await api.browse(b.dataset.browse); draw(); });
@@ -379,11 +384,42 @@ async function firstRun() {
   await draw();
 }
 
+/* ---------- backgrounds ---------- */
+const bg = { list: [], i: 0, layer: 0, timer: null, tries: 0 };
+async function loadBackgrounds(reset) {
+  clearTimeout(bg.timer);
+  bg.list = await api.backgrounds();
+  if (reset || !bg.list.length) $$('#bgs .bgl').forEach(l => l.classList.remove('on'));
+  if (!bg.list.length) {
+    /* official shots download in the background on first run: look again shortly */
+    if (bg.tries++ < 6) bg.timer = setTimeout(loadBackgrounds, 8000);
+    return;
+  }
+  bg.i = 0;
+  nextBackground();
+  /* official shots may still be downloading: pick them up once they land */
+  if (!bg.refreshed) { bg.refreshed = true; setTimeout(async () => { bg.list = await api.backgrounds(); }, 45000); }
+}
+async function nextBackground() {
+  bg.timer = setTimeout(nextBackground, 14000);
+  const url = await api.background(bg.list[bg.i++ % bg.list.length]);
+  if (!url) return;
+  const img = new Image();
+  img.onload = () => {
+    const layers = $$('#bgs .bgl');
+    bg.layer = 1 - bg.layer;
+    layers[bg.layer].style.backgroundImage = `url("${url}")`;
+    layers[bg.layer].classList.add('on');
+    layers[1 - bg.layer].classList.remove('on');
+  };
+  img.src = url;
+}
+
 /* ---------- wiring ---------- */
 function wire() {
   $('#navlist').innerHTML = PAGES.map(([k, t]) => `<div class="navitem" data-p="${k}">${svg(k)}<span>${t}</span><span class="count"></span></div>`).join('');
   document.addEventListener('click', async e => {
-    const t = e.target.closest('[data-p],[data-go],[data-open],[data-win],[data-toggle],[data-key],[data-apply],[data-resave],[data-del],[data-qretry],[data-qdrop],[data-restore],[data-browse],[data-setbool],[data-act],#prof-new');
+    const t = e.target.closest('[data-choice] > button,[data-p],[data-go],[data-open],[data-win],[data-toggle],[data-key],[data-apply],[data-resave],[data-del],[data-qretry],[data-qdrop],[data-restore],[data-browse],[data-setbool],[data-act],#prof-new');
     if (!t) return;
     const d = t.dataset;
     if (t.tagName === 'A') e.preventDefault();
@@ -402,6 +438,9 @@ function wire() {
     else if (d.qdrop) { const r = await api.queue_drop(d.qdrop); r ? toast(r, 'err') : loadQueue(); }
     else if (d.restore) { if (await ask('Restore this backup?', 'Your current saves are backed up first, then replaced with ' + d.restore + '.', 'Restore', true)) { await runJob('saves', await api.restore_saves(d.restore), 'Restoring saves'); loadSaves(); } }
     else if (d.browse) { if (await api.browse(d.browse)) { toast('Saved.', 'ok'); loadSettings(); } }
+    else if (t.parentElement && t.parentElement.dataset.choice) {
+      const k = t.parentElement.dataset.choice; await api.set_setting(k, d.v);
+      $$('button', t.parentElement).forEach(b => b.classList.toggle('on', b === t)); if (k === 'background') loadBackgrounds(true); }
     else if (d.setbool) { const on = !t.classList.contains('on'); await api.set_setting(d.setbool, on); t.classList.toggle('on', on); }
     else if (d.act && d.act.startsWith('atelier:')) { await runJob('atelier', await api.atelier(d.act.endsWith('1')), 'Free atelier clothing'); loadHealth(); }
   });
@@ -466,6 +505,7 @@ async function start() {
   setPage('home');
   await intro;
   statusLoop();
+  loadBackgrounds();
   if (state.boot.first_run) firstRun();
 }
 

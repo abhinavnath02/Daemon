@@ -1,6 +1,6 @@
 """Optional tweak: clothing costs nothing in Virtual Atelier. Patches its scripts in place, with backups.
 
-A Virtual Atelier update removes the patch; the launcher's Health page notices and offers to reapply it.
+A Virtual Atelier update removes the patch; Daemon's Health page notices and offers to reapply it.
 """
 import shutil
 

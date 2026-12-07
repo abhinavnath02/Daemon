@@ -1,4 +1,4 @@
-"""Opens the real launcher window, visits every page and reports JavaScript errors. Run: python -m tests.ui_smoke"""
+"""Opens the real Daemon window, visits every page and reports JavaScript errors. Run: python -m tests.ui_smoke"""
 import json, os, sys, threading, time
 sys.stdout.reconfigure(line_buffering=True)
 import webview
@@ -11,7 +11,11 @@ def drive(a):
     w = a.main
     time.sleep(2)
     w.evaluate_js(ERR)
-    time.sleep(3)
+    for _ in range(40):  # wait until startup (boot animation, first page) has finished
+        if w.evaluate_js("!document.getElementById('boot') && typeof bg !== 'undefined'"):
+            break
+        time.sleep(0.5)
+    time.sleep(1)
     ok = True
     for p in ['home', 'library', 'profiles', 'getmods', 'updates', 'health', 'saves', 'settings', 'home']:
         w.evaluate_js(f"setPage('{p}')")

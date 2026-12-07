@@ -1,4 +1,4 @@
-"""Queue logic for Night City Installer: read a list of Nexus links, resolve files and requirements, keep mods.csv in step."""
+"""Queue logic for Daemon: read a list of Nexus links, resolve files and requirements, keep mods.csv in step."""
 import csv
 import datetime
 import json
@@ -22,7 +22,7 @@ _cache = {}
 
 def gql(query, variables):
     body = json.dumps({'query': query, 'variables': variables}).encode()
-    req = urllib.request.Request(GQL, body, {'Content-Type': 'application/json', 'User-Agent': 'NightCityLauncher/1.0'})
+    req = urllib.request.Request(GQL, body, {'Content-Type': 'application/json', 'User-Agent': 'Daemon/1.0'})
     with urllib.request.urlopen(req, timeout=40) as r:
         d = json.load(r)
     if d.get('errors'):

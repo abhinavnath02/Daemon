@@ -22,6 +22,21 @@ input, textarea, select, button { font: inherit; color: inherit; }
 ::-webkit-scrollbar-thumb:hover { background: #333a50; }
 ::-webkit-scrollbar-track { background: transparent; }
 
+body { background: transparent; } /* html paints the base colour; a body background would hide the layers below */
+
+/* rotating backgrounds: the player's screenshots and official shots, under a dark wash */
+.bgs { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.bgs .bgl { position: absolute; inset: -4%; background: #07080c center/cover no-repeat; opacity: 0;
+  transition: opacity 2.4s ease, filter 1s; animation: drift 32s ease-in-out infinite alternate; filter: saturate(1.1); }
+.bgs .bgl.on { opacity: .62; }
+body:not(.on-home) .bgs .bgl.on { opacity: .2; filter: saturate(.8) blur(2px); }
+.bgs::after { content: ''; position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgba(7,8,12,.94) 0%, rgba(7,8,12,.62) 42%, rgba(7,8,12,.25) 100%),
+    linear-gradient(0deg, rgba(7,8,12,.95) 0%, transparent 45%),
+    repeating-linear-gradient(to bottom, rgba(0,0,0,.2) 0 1px, transparent 1px 3px); }
+@keyframes drift { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.08) translate(-1.5%, -1%); } }
+
 /* backdrop: glow, grid and scanlines */
 .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
@@ -66,7 +81,7 @@ nav { width: 224px; flex: none; border-right: 1px solid var(--line); background:
 .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); } .dot.bad { background: var(--red); box-shadow: 0 0 8px var(--red); }
 .dot.live { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); animation: pulse 1.4s infinite; }
 
-main { flex: 1; overflow: auto; position: relative; }
+main { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; }
 .page { display: none; padding: 30px 36px 40px; max-width: 1320px; }
 .page.on { display: block; animation: pageIn .35s var(--ease); }
 @keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -159,7 +174,7 @@ select.field option { background: var(--panel-solid); }
 /* library */
 .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
 .toolbar .search { position: relative; }
-.toolbar .search input { width: 260px; padding-left: 34px; }
+.toolbar .search input { width: 100%; min-width: 0; box-sizing: border-box; padding-left: 34px; }
 .toolbar .search svg { position: absolute; left: 10px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--muted); }
 .seg { display: flex; border: 1px solid var(--line2); }
 .seg button { border: 0; background: transparent; padding: 7px 13px; cursor: pointer; color: var(--muted); font-weight: 600; }
