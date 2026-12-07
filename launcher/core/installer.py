@@ -1,0 +1,222 @@
+"""Install, remove and script-check mods. Every file a mod adds is recorded, so removal is exact."""
+import csv
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+import winreg
+
+from . import config
+
+G = W = Z = None
+LAST_COMPILE_ERROR = ''
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
+
+def configure(settings=None):
+    """Point the module at the game and data folders from settings."""
+    global G, W, Z
+    s = settings or config.load()
+    G = pathlib.Path(s['game_dir'])
+    W = pathlib.Path(s['data_dir'])
+    Z = pathlib.Path(s['seven_zip']) if s['seven_zip'] else None
+    W.mkdir(parents=True, exist_ok=True)
+    if not (W / 'mods.csv').exists():
+        (W / 'mods.csv').write_text('group,name,mod_id,file_id\n', encoding='utf-8')
+    return s
+
+
+ROOTS = {'archive', 'bin', 'engine', 'r6', 'red4ext', 'mods'}
+LOOSE = {'.archive': 'archive/pc/mod', '.xl': 'archive/pc/mod', '.reds': 'r6/scripts', '.yaml': 'r6/tweaks'}
+EXTS = {'.zip', '.7z', '.rar'}
+TIMEOUT = 1800
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)   # no console flashes from 7-Zip, scc or tasklist
+
+
+def downloads_dir():
+    key = r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            v = winreg.QueryValueEx(k, '{374DE290-123F-4565-9164-39C4925E467B}')[0]
+        return pathlib.Path(os.path.expandvars(v))
+    except OSError:
+        return pathlib.Path.home() / 'Downloads'
+
+
+def load(p):
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def save(p, d):
+    p.write_text(json.dumps(d, indent=1))
+
+
+def find_root(t):
+    """Directory that lines up with the game root; errors on several variant folders."""
+    hits = [d for d in [t, *(p for p in t.rglob('*') if p.is_dir())]
+            if any((d / r).is_dir() for r in ROOTS)]
+    if not hits:
+        return None
+    depth = min(len(d.parts) for d in hits)
+    top = [d for d in hits if len(d.parts) == depth]
+    if len(top) > 1:
+        raise ValueError('archive has several variant folders, pick one manually: '
+                         + ', '.join(d.name for d in top))
+    return top[0]
+
+
+def plan(t):
+    """Return [(source, path relative to the game root)] for an extracted archive."""
+    if any(p.is_dir() and p.name.lower() == 'fomod' for p in t.rglob('*')):
+        raise ValueError('FOMOD installer, needs manual option choices')
+    root = find_root(t)
+    if root:
+        return [(f, f.relative_to(root)) for f in root.rglob('*') if f.is_file()]
+    known = [f for f in t.rglob('*') if f.is_file() and f.suffix.lower() in LOOSE]
+    if not known:
+        raise ValueError('unrecognised archive layout')
+    if len({f.parent for f in known}) > 1:
+        raise ValueError('loose files in several folders, pick one manually')
+    return [(f, pathlib.PurePath(LOOSE[f.suffix.lower()]) / f.name) for f in known]
+
+
+def install(archive, key):
+    if pathlib.Path(archive).suffix.lower() == '.zip' and not Z:
+        return _install_zip(archive, key)
+    log = load(W / 'installed.json')
+    t = pathlib.Path(tempfile.mkdtemp(prefix='x', dir=W))
+    try:
+        subprocess.run([str(Z), 'x', '-y', f'-o{t}', str(archive)], check=True, stdout=subprocess.DEVNULL, creationflags=NO_WINDOW)
+        items = plan(t)
+        groot = G.resolve()
+        for _, r in items:
+            if not (G / r).resolve().is_relative_to(groot):
+                raise ValueError(f'path escapes the game folder: {r}')
+        done = []
+        for f, r in items:
+            d = G / r
+            bk = W / 'backup' / r
+            if d.exists() and d.read_bytes() != f.read_bytes():
+                pass  # original kept in backup/
+                if not bk.exists():
+                    bk.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(d, bk)
+            d.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, d)
+            done.append(str(r))
+        log[key] = done
+        save(W / 'installed.json', log)
+        return done
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+
+
+def uninstall(key):
+    log = load(W / 'installed.json')
+    files = log.pop(key, [])
+    shared = {p for v in log.values() for p in v}
+    for r in files:
+        if r in shared:
+            continue
+        d, bk = G / r, W / 'backup' / r
+        if bk.exists():
+            shutil.copy2(bk, d)
+        elif d.exists():
+            d.unlink()
+            for parent in d.parents:
+                if parent == G or any(parent.iterdir()):
+                    break
+                parent.rmdir()
+    save(W / 'installed.json', log)
+    return len(files)
+
+
+def compiles():
+    """Compile all scripts into a temp cache; the game's own cache is left alone."""
+    t = pathlib.Path(tempfile.mkdtemp(prefix='scc', dir=W))
+    try:
+        shutil.copy2(G / 'r6/cache/final.redscripts', t)
+        plugins = [p for p in sorted((G / 'red4ext/plugins').iterdir())
+                   if p.is_dir() and any(p.rglob('*.reds'))]
+        (t / 'paths.txt').write_text('\n'.join(str(p) for p in plugins) + '\n')
+        r = subprocess.run([str(G / 'engine/tools/scc.exe'), '-compile', str(G / 'r6/scripts'),
+                            '-customCacheDir', str(t), '-compilePathsFile', str(t / 'paths.txt')],
+                           capture_output=True, text=True, errors='replace', creationflags=NO_WINDOW)
+        if r.returncode:
+            names = re.findall(r'^- (.+)$', r.stdout + r.stderr, re.M)
+            global LAST_COMPILE_ERROR
+            LAST_COMPILE_ERROR = ', '.join(names) or 'see r6\\logs'
+        return r.returncode == 0
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+
+
+def archives(d):
+    return {p: p.stat().st_mtime for p in d.iterdir() if p.is_file() and p.suffix.lower() in EXTS}
+
+
+def wait_for_download(dl, before, mod_id, started):
+    """Next new finished archive in Downloads for this mod, or None on timeout."""
+    tag = re.compile(rf'-{mod_id}-')
+    while time.time() - started < TIMEOUT:
+        for p, m in archives(dl).items():
+            if p in before and before[p] == m:
+                continue
+            if re.search(r'-\d{3,6}-', p.name) and not tag.search(p.name):
+                continue    # a download for some other mod
+            s = p.stat().st_size
+            time.sleep(2)
+            if p.exists() and p.stat().st_size == s and s > 0:
+                return p
+        time.sleep(2)
+    return None
+
+
+def rows():
+    with open(W / 'mods.csv', newline='', encoding='utf-8') as f:
+        return list(csv.DictReader(f))
+
+
+def status_of(st, r):
+    return st.get(r['file_id'], 'pending')
+
+
+def game_running():
+    r = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq Cyberpunk2077.exe', '/NH'],
+                       capture_output=True, text=True, creationflags=NO_WINDOW)
+    return 'cyberpunk2077.exe' in r.stdout.lower()
+
+
+def _install_zip(archive, key):
+    """Fallback for .zip files when 7-Zip is missing."""
+    import zipfile
+    log = load(W / 'installed.json')
+    t = pathlib.Path(tempfile.mkdtemp(prefix='x', dir=W))
+    try:
+        with zipfile.ZipFile(archive) as z:
+            for n in z.namelist():
+                if not (t / n).resolve().is_relative_to(t.resolve()):
+                    raise ValueError(f'unsafe path in archive: {n}')
+            z.extractall(t)
+        items = plan(t)
+        done = []
+        for f, r in items:
+            if not (G / r).resolve().is_relative_to(G.resolve()):
+                raise ValueError(f'path escapes the game folder: {r}')
+        for f, r in items:
+            d, bk = G / r, W / 'backup' / r
+            if d.exists() and d.read_bytes() != f.read_bytes() and not bk.exists():
+                bk.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(d, bk)
+            d.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, d)
+            done.append(str(r))
+        log[key] = done
+        save(W / 'installed.json', log)
+        return done
+    finally:
+        shutil.rmtree(t, ignore_errors=True)

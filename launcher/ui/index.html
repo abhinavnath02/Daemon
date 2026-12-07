@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night City Launcher</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="backdrop"></div>
+
+<div class="boot" id="boot">
+  <div class="core">
+    <svg class="mark" viewBox="0 0 64 64" fill="none">
+      <path d="M8 8h34l14 14v34H22L8 42z" stroke="#f5e71b" stroke-width="2.5"/>
+      <path class="fill" d="M20 44V20h5l14 15V20h5v24h-5L25 29v15z" fill="#f5e71b"/>
+    </svg>
+    <div class="title">NIGHT CITY <span>LAUNCHER</span></div>
+    <div class="lines" id="bootlines"></div>
+    <div class="bootbar"><i id="bootbar"></i></div>
+  </div>
+  <div class="skip">CLICK TO SKIP</div>
+</div>
+
+<div class="titlebar">
+  <div class="brand">NC<b>//</b>LAUNCHER</div>
+  <div class="drag pywebview-drag-region"></div>
+  <button class="winbtn" data-win="min" title="Minimize"><svg viewBox="0 0 12 12"><path d="M1 6h10" stroke="currentColor" stroke-width="1.2"/></svg></button>
+  <button class="winbtn" data-win="max" title="Maximize"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+  <button class="winbtn close" data-win="close" title="Close"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9m0-9l-9 9" stroke="currentColor" stroke-width="1.2"/></svg></button>
+</div>
+
+<div class="shell">
+  <nav>
+    <div class="logo">
+      <svg viewBox="0 0 64 64" fill="none"><path d="M8 8h34l14 14v34H22L8 42z" stroke="#f5e71b" stroke-width="3"/><path d="M20 44V20h5l14 15V20h5v24h-5L25 29v15z" fill="#f5e71b"/></svg>
+      <div><div class="t1">NIGHT CITY</div><div class="t2">LAUNCHER</div></div>
+    </div>
+    <div id="navlist"></div>
+    <div class="navfoot"><span class="dot" id="gamedot"></span><span id="gametext">Game not running</span></div>
+  </nav>
+  <main id="main">
+
+    <section class="page" id="p-home">
+      <div class="alert" id="home-problems" hidden></div>
+      <div class="hero">
+        <div>
+          <div class="kicker">Cyberpunk 2077</div>
+          <h1 class="glitch" data-text="WAKE UP, SAMURAI">WAKE UP, <span>SAMURAI</span></h1>
+          <div class="tag" id="home-tag">Loading your setup…</div>
+        </div>
+        <div>
+          <div class="play-wrap"><button class="play" id="play"><svg viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z" fill="currentColor"/></svg><span>PLAY</span></button></div>
+          <div class="play-note" id="play-note"></div>
+        </div>
+      </div>
+      <div class="tiles" id="tiles"></div>
+      <div class="quick">
+        <button class="btn" data-go="getmods"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" stroke="currentColor" stroke-width="2" fill="none"/></svg>Get mods</button>
+        <button class="btn" id="home-backup"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z M8 4v5h7V4 M8 14h8" stroke="currentColor" stroke-width="2" fill="none"/></svg>Back up saves</button>
+        <button class="btn" id="home-updates"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" stroke="currentColor" stroke-width="2" fill="none"/></svg>Check for updates</button>
+        <button class="btn" data-open="game"><svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z" stroke="currentColor" stroke-width="2" fill="none"/></svg>Game folder</button>
+      </div>
+    </section>
+
+    <section class="page" id="p-library">
+      <div class="pagehead"><div><div class="kicker">Library</div><h1>Your mods</h1><div class="sub" id="lib-sub"></div></div><div class="grow"></div>
+        <button class="btn" id="lib-install"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" stroke="currentColor" stroke-width="2" fill="none"/></svg>Install archive…</button></div>
+      <div class="toolbar">
+        <div class="search" style="flex:1;min-width:180px"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 16l5 5" stroke="currentColor" stroke-width="2"/></svg>
+          <input class="field" id="lib-search" placeholder="Search mods"></div>
+        <select class="field" id="lib-group"></select>
+        <div class="seg" id="lib-show"><button data-v="all" class="on">All</button><button data-v="on">On</button><button data-v="off">Off</button><button data-v="conflicts">Conflicts</button><button data-v="updates">Updates</button></div>
+        <button class="btn small" id="lib-allon">Turn shown on</button>
+        <button class="btn small" id="lib-alloff">Turn shown off</button>
+      </div>
+      <div id="lib-list"></div>
+    </section>
+
+    <section class="page" id="p-profiles">
+      <div class="pagehead"><div><div class="kicker">Profiles</div><h1>Loadouts</h1><div class="sub">Switch between sets of mods in one click. Only files move; nothing downloads again.</div></div></div>
+      <div class="pgrid" id="prof-list"></div>
+    </section>
+
+    <section class="page" id="p-getmods">
+      <div class="pagehead"><div><div class="kicker">Get mods</div><h1>Install from Nexus</h1><div class="sub">Paste links, press Start, then click Slow download on each page. Everything else is automatic.</div></div></div>
+      <div class="cols">
+        <div>
+          <div class="panel pad">
+            <h3>Add to queue</h3>
+            <textarea class="field" id="q-links" rows="7" placeholder="Nexus mod or collection links, one per line&#10;https://www.nexusmods.com/cyberpunk2077/mods/12345&#10;https://www.nexusmods.com/games/cyberpunk2077/collections/abcdef"></textarea>
+            <div class="toolbar" style="margin:10px 0 0">
+              <input class="field" id="q-group" placeholder="Group (optional)" style="width:170px">
+              <label class="check"><input type="checkbox" id="q-reqs" checked> Required mods</label>
+              <label class="check"><input type="checkbox" id="q-opt"> Optional</label>
+            </div>
+            <div class="toolbar" style="margin:12px 0 0">
+              <button class="btn" id="q-file">Open list file…</button><div style="flex:1"></div>
+              <button class="btn primary" id="q-add">Add to queue</button>
+            </div>
+            <div class="notes" id="q-notes"></div>
+          </div>
+          <div class="panel pad" style="margin-top:14px"><h3>Activity</h3><div class="logbox" id="q-log">Nothing yet.</div></div>
+        </div>
+        <div>
+          <div class="toolbar">
+            <div class="seg" id="q-show"><button data-v="all" class="on">All</button><button data-v="pending">Queued</button><button data-v="installed">Installed</button><button data-v="problem">Needs attention</button></div>
+            <div style="flex:1"></div>
+            <button class="btn small" id="q-retry">Retry failed</button>
+            <button class="btn small" id="q-clear">Clear installed</button>
+          </div>
+          <div id="q-list"></div>
+          <div class="panel runbar">
+            <button class="btn primary" id="q-start"><svg viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z" fill="currentColor"/></svg>Start</button>
+            <button class="btn" id="q-skip" hidden>Skip this mod</button>
+            <button class="btn danger" id="q-stop" hidden>Stop</button>
+            <span id="q-phase" style="color:var(--muted);flex:1"></span>
+            <span id="q-size" class="chip"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="p-updates">
+      <div class="pagehead"><div><div class="kicker">Updates</div><h1>Keep current</h1><div class="sub">Checks Nexus and GitHub for newer files of the mods you have.</div></div><div class="grow"></div>
+        <button class="btn" id="u-check">Check now</button><button class="btn primary" id="u-queue">Queue all updates</button></div>
+      <div id="u-list"></div>
+      <div class="panel pad" style="margin-top:16px"><h3>Last check</h3><div class="logbox" id="u-log">Not checked yet in this session.</div></div>
+    </section>
+
+    <section class="page" id="p-health">
+      <div class="pagehead"><div><div class="kicker">Health</div><h1>Diagnostics</h1><div class="sub">What the last game start reported, and anything that needs fixing.</div></div><div class="grow"></div>
+        <button class="btn" id="h-recheck">Check scripts again</button><button class="btn" data-open="logs">Open logs</button></div>
+      <div class="checks" id="h-checks"></div>
+      <div class="panel pad" style="margin-top:16px"><h3>Last game start</h3><div class="logbox" id="h-log"></div></div>
+    </section>
+
+    <section class="page" id="p-saves">
+      <div class="pagehead"><div><div class="kicker">Saves</div><h1>Save backups</h1><div class="sub" id="s-sub"></div></div><div class="grow"></div>
+        <button class="btn" data-open="saves">Open save folder</button><button class="btn primary" id="s-backup">Back up now</button></div>
+      <div id="s-list"></div>
+    </section>
+
+    <section class="page" id="p-settings">
+      <div class="pagehead"><div><div class="kicker">Settings</div><h1>Preferences</h1></div></div>
+      <div class="panel pad" id="set-panel"></div>
+    </section>
+  </main>
+</div>
+
+<div class="drawer-bg" id="drawer-bg"></div>
+<aside class="drawer" id="drawer"></aside>
+
+<div class="modal-bg" id="modal"><div class="modal panel" id="modal-box"></div></div>
+<div class="toasts" id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>
