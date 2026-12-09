@@ -12,6 +12,7 @@ Built with Python + [pywebview](https://pywebview.flowrl.com/) on Microsoft Edge
 - **Library**: every installed mod as a card with its Nexus thumbnail. Turn mods on or off without deleting them, search, filter by group, see which mods overwrite each other's files, uninstall cleanly (replaced files are restored).
 - **Profiles**: save the mods that are on as a loadout and switch between loadouts in one click. A built-in *Vanilla* profile turns everything off.
 - **Get mods**: paste Nexus mod or collection links (or open a list file). They are queued with their required mods first. Press Start, click *Slow download* on each page that opens, and Daemon downloads, installs and checks every file for you.
+- **Install options**: mods with a FOMOD installer (body type, colour and so on) open a picture-by-picture options screen instead of failing. Your body type from Settings is picked for you.
 - **Updates**: checks Nexus for newer files of the mods you have and queues the updates.
 - **Health**: reads the last game start's logs (RED4ext, ArchiveXL, TweakXL, Codeware, redscript), checks that all script mods compile, and shows which mods changed since you last played.
 - **Saves**: zip backups of your save folder (newest 8 kept) and one-click restore. Restoring backs up your current saves first.

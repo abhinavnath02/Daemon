@@ -10,7 +10,7 @@ import tempfile
 import time
 import winreg
 
-from . import config
+from . import config, fomod
 
 G = W = Z = None
 LAST_COMPILE_ERROR = ''
@@ -69,10 +69,15 @@ def find_root(t):
     return top[0]
 
 
-def plan(t):
+def plan(t, choices=None):
     """Return [(source, path relative to the game root)] for an extracted archive."""
+    cfg = fomod.find(t)
+    if cfg:
+        if choices is None:
+            raise fomod.NeedsOptions('this mod has install options to choose')
+        return fomod.plan(cfg.parent.parent, fomod.read(cfg), choices, G)
     if any(p.is_dir() and p.name.lower() == 'fomod' for p in t.rglob('*')):
-        raise ValueError('FOMOD installer, needs manual option choices')
+        raise ValueError('FOMOD folder without a ModuleConfig.xml, install it by hand')
     root = find_root(t)
     if root:
         return [(f, f.relative_to(root)) for f in root.rglob('*') if f.is_file()]
@@ -84,14 +89,33 @@ def plan(t):
     return [(f, pathlib.PurePath(LOOSE[f.suffix.lower()]) / f.name) for f in known]
 
 
-def install(archive, key):
+def extract(archive):
+    """Unpack an archive into a new temp folder under the data dir and return it."""
+    t = pathlib.Path(tempfile.mkdtemp(prefix='x', dir=W))
+    try:
+        if Z:
+            subprocess.run([str(Z), 'x', '-y', f'-o{t}', str(archive)], check=True, stdout=subprocess.DEVNULL, creationflags=NO_WINDOW)
+        else:
+            import zipfile
+            with zipfile.ZipFile(archive) as z:
+                for n in z.namelist():
+                    if not (t / n).resolve().is_relative_to(t.resolve()):
+                        raise ValueError(f'unsafe path in archive: {n}')
+                z.extractall(t)
+    except Exception:
+        shutil.rmtree(t, ignore_errors=True)
+        raise
+    return t
+
+
+def install(archive, key, choices=None):
     if pathlib.Path(archive).suffix.lower() == '.zip' and not Z:
-        return _install_zip(archive, key)
+        return _install_zip(archive, key, choices)
     log = load(W / 'installed.json')
     t = pathlib.Path(tempfile.mkdtemp(prefix='x', dir=W))
     try:
         subprocess.run([str(Z), 'x', '-y', f'-o{t}', str(archive)], check=True, stdout=subprocess.DEVNULL, creationflags=NO_WINDOW)
-        items = plan(t)
+        items = plan(t, choices)
         groot = G.resolve()
         for _, r in items:
             if not (G / r).resolve().is_relative_to(groot):
@@ -191,7 +215,7 @@ def game_running():
     return 'cyberpunk2077.exe' in r.stdout.lower()
 
 
-def _install_zip(archive, key):
+def _install_zip(archive, key, choices=None):
     """Fallback for .zip files when 7-Zip is missing."""
     import zipfile
     log = load(W / 'installed.json')
@@ -202,7 +226,7 @@ def _install_zip(archive, key):
                 if not (t / n).resolve().is_relative_to(t.resolve()):
                     raise ValueError(f'unsafe path in archive: {n}')
             z.extractall(t)
-        items = plan(t)
+        items = plan(t, choices)
         done = []
         for f, r in items:
             if not (G / r).resolve().is_relative_to(G.resolve()):

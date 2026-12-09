@@ -199,7 +199,7 @@ def identify(filename, files=None):
     return None
 
 
-def install_file(path, info=None):
+def install_file(path, info=None, choices=None):
     """Install an archive with the script compile gate; returns (key, ok, message)."""
     require_stopped()
     path = pathlib.Path(path)
@@ -209,7 +209,7 @@ def install_file(path, info=None):
     dest.parent.mkdir(exist_ok=True)
     if path.resolve() != dest.resolve():
         shutil.copy2(path, dest)
-    files = cp.install(dest, key)
+    files = cp.install(dest, key, choices)
     if any(f.lower().endswith('.reds') for f in files) and not cp.compiles():
         cp.uninstall(key)
         return key, False, 'rejected: it breaks script compilation on this game version'

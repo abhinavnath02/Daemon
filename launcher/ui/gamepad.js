@@ -4,7 +4,7 @@
    Arrow keys and Enter work the same way when no text field has focus. */
 
 const GP = { el: null, on: false, held: {}, next: {}, prev: [], raf: 0 };
-const SELECT = '.navitem, #play, .btn, .tile.link, .card, .switch, .seg button, .iconbtn, .pcard.newp, textarea.field, input.field, select.field, .check';
+const SELECT = '.navitem, #play, .btn, .tile.link, .card, .switch, .seg button, .iconbtn, .pcard.newp, textarea.field, input.field, select.field, .check, .opt';
 
 function gpScope() {
   if ($('#boot')) return null;
@@ -100,7 +100,7 @@ function gpPress(e) {
 function gpBack() {
   if (bootSkip) return bootSkip();
   if ($('#modal').classList.contains('on')) {
-    const cancel = $('#modal-box [data-a="0"]');
+    const cancel = $('#modal-box [data-a="0"], #modal-box [data-a="cancel"]');
     if (cancel) cancel.click(); else if (!$('#jp')) closeModal();
   } else if ($('#drawer').classList.contains('on')) closeDrawer();
   else if (document.activeElement && document.activeElement.matches('input, textarea, select')) document.activeElement.blur();

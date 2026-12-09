@@ -180,9 +180,10 @@ def queue_view():
     return out
 
 
-def set_msg(fid, msg):
+def set_msg(fid, msg, **extra):
     meta = load_meta()
     meta.setdefault(fid, {})['msg'] = msg
+    meta[fid].update(extra)
     save_meta(meta)
 
 

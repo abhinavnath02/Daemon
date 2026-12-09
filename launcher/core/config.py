@@ -17,6 +17,7 @@ DEFAULTS = {
     'close_on_play': True,
     'intro': True,
     'background': 'official',
+    'body': '',
     'last_good_launch': '',
 }
 

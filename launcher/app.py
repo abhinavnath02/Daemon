@@ -14,7 +14,7 @@ import webview
 from webview.platforms import edgechromium
 
 from . import __version__
-from .core import atelier, backgrounds, config, installer as cp, manager, nexusqueue as nq, profiles, saves
+from .core import atelier, backgrounds, config, fomod, installer as cp, manager, nexusqueue as nq, profiles, saves
 
 UI = pathlib.Path(getattr(sys, '_MEIPASS', pathlib.Path(__file__).parent)) / ('launcher/ui' if hasattr(sys, '_MEIPASS') else 'ui')
 STEAM_ID = '1091500'
@@ -186,6 +186,12 @@ class Runner:
                 if old:
                     cp.uninstall(old)
                 files = cp.install(dest, name)
+            except fomod.NeedsOptions:
+                st[fid] = 'options'
+                cp.save(cp.W / 'state.json', st)
+                nq.set_msg(fid, 'This mod has install options. Click Choose options to pick them.', archive=dest.name)
+                self.say(f'{name} has install options to choose.')
+                continue
             except Exception as e:
                 st[fid] = 'manual'
                 cp.save(cp.W / 'state.json', st)
@@ -378,16 +384,20 @@ class Api:
             return False
 
         def fn(job):
-            job['total'], notes = len(paths), []
+            job['total'], notes, choose = len(paths), [], []
             for i, p in enumerate(paths):
                 job['done'], job['text'] = i, pathlib.Path(p).name
                 try:
                     info = manager.identify(pathlib.Path(p).name)
                 except OSError:
                     info = None
-                key, ok, msg = manager.install_file(p, info)
+                try:
+                    key, ok, msg = manager.install_file(p, info)
+                except fomod.NeedsOptions:
+                    choose.append(p)
+                    continue
                 notes.append(f'{key}: {msg}')
-            return {'notes': notes}
+            return {'notes': notes, 'options': choose}
         return self._start_job('toggle', fn)
 
     # ---- profiles -------------------------------------------------------------------
@@ -443,6 +453,83 @@ class Api:
             for q in nq.queue_view():
                 if q['status'] in ('skipped', 'rejected'):
                     nq.retry(q['fid'])
+
+    # ---- install options (FOMOD) ------------------------------------------------------
+    def _options_close(self):
+        o, self._opts = getattr(self, '_opts', None), None
+        if o:
+            shutil.rmtree(o['dir'], ignore_errors=True)
+
+    def options_open(self, fid=None, path=None):
+        """Unpack a mod with install options and return its pages; fid for a queued file, path for any archive."""
+        self._options_close()
+        name, info = '', {}
+        if fid:
+            row = next((q for q in nq.queue_view() if q['fid'] == fid), None)
+            arch = (nq.load_meta().get(fid) or {}).get('archive')
+            if not row or not arch or not (cp.W / 'nexus' / arch).exists():
+                return {'error': 'The downloaded archive is gone. Try again to download it.'}
+            path, name = cp.W / 'nexus' / arch, row['name']
+            info = {'name': name, 'mod_id': int(row['mid']), 'file_id': int(fid)}
+        else:
+            path = pathlib.Path(path)
+            try:
+                info = manager.identify(path.name) or {}
+            except OSError:
+                info = {}
+        t = cp.extract(path)
+        cfg = fomod.find(t)
+        if not cfg:
+            shutil.rmtree(t, ignore_errors=True)
+            return {'error': 'No install options found in this archive.'}
+        try:
+            mod = fomod.read(cfg)
+        except Exception as e:
+            shutil.rmtree(t, ignore_errors=True)
+            return {'error': f'Could not read the install options: {e}'}
+        self._opts = {'dir': t, 'base': cfg.parent.parent, 'mod': mod, 'path': str(path), 'fid': fid, 'info': info}
+        v = self.options_view({})
+        v['title'] = mod['name'] or info.get('name') or name or path.stem
+        v['image'] = fomod.image_data(cfg.parent.parent, mod['image'])
+        return v
+
+    def options_view(self, choices):
+        o = self._opts
+        if not o:
+            return {'error': 'Nothing open.'}
+        v = fomod.view(o['mod'], {k: [int(i) for i in vals] for k, vals in (choices or {}).items()},
+                       body=self._app.settings.get('body', ''), game_dir=cp.G)
+        imgs = o.setdefault('imgs', {})
+        for page in v['pages']:
+            for g in page['groups']:
+                for opt in g['options']:
+                    if opt['image'] not in imgs:
+                        imgs[opt['image']] = fomod.image_data(o['base'], opt['image'])
+                    opt['image'] = imgs[opt['image']]
+        return v
+
+    def options_install(self, choices):
+        o = self._opts
+        if not o:
+            return False
+        ch = self.options_view(choices)['choices']
+
+        def fn(job):
+            job['text'] = pathlib.Path(o['path']).name
+            try:
+                key, ok, msg = manager.install_file(o['path'], o['info'], ch)
+            finally:
+                self._options_close()
+            if o['fid']:
+                st = cp.load(cp.W / 'state.json')
+                st[o['fid']] = 'installed' if ok else 'rejected'
+                cp.save(cp.W / 'state.json', st)
+                nq.set_msg(o['fid'], msg[0].upper() + msg[1:] + '.')
+            return {'notes': [f'{key}: {msg}']}
+        return self._start_job('toggle', fn)
+
+    def options_cancel(self):
+        self._options_close()
 
     def queue_drop(self, fid):
         if self._app.runner.current == fid:

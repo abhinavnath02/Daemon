@@ -35,6 +35,7 @@ function toast(text, kind = '') {
 }
 
 function modal(html) {
+  $('#modal-box').className = 'modal panel';
   $('#modal-box').innerHTML = html;
   $('#modal').classList.add('on');
   return $('#modal-box');
@@ -266,9 +267,9 @@ async function loadQueue() {
   clearTimeout(qTimer);
   const d = await api.queue();
   const STAT = { pending: ['Queued', ''], active: ['', 'y'], installed: ['Installed', 'g'], skipped: ['Skipped', 'r'],
-    manual: ['Needs manual install', 'r'], rejected: ['Removed', 'r'] };
+    manual: ['Needs manual install', 'r'], rejected: ['Removed', 'r'], options: ['Has options', 'y'] };
   const shown = d.queue.filter(q => state.qShow === 'all' || (state.qShow === 'pending' && ['pending', 'active'].includes(q.status)) ||
-    (state.qShow === 'installed' && q.status === 'installed') || (state.qShow === 'problem' && ['skipped', 'manual', 'rejected'].includes(q.status)));
+    (state.qShow === 'installed' && q.status === 'installed') || (state.qShow === 'problem' && ['skipped', 'manual', 'rejected', 'options'].includes(q.status)));
   $('#q-list').innerHTML = shown.length ? shown.map(q => {
     const [label, c] = STAT[q.status] || [q.status, ''];
     const cls = q.status === 'active' ? 'active' : q.status === 'installed' ? 'installed' : ['skipped', 'manual', 'rejected'].includes(q.status) ? 'bad' : '';
@@ -276,7 +277,7 @@ async function loadQueue() {
       <div class="s">${esc(q.file || '')}${q.size ? ' · ' + fmtSize(q.size) : ''}${q.reason ? ' · ' + esc(q.reason) : ''}</div>
       ${q.msg || q.note ? `<div class="m">${esc(q.msg || q.note)}</div>` : ''}</div>
       <span class="chip ${c}">${q.status === 'active' ? '<span class="spin"></span> ' + esc(q.phase) : esc(label)}</span>
-      <div class="acts">${['skipped', 'manual', 'rejected'].includes(q.status) ? `<button class="iconbtn" data-qretry="${q.fid}" title="Try again">${svg('retry')}</button>` : ''}
+      <div class="acts">${q.status === 'options' ? `<button class="btn primary small" data-qopts="${q.fid}">Choose options</button>` : ''}${['skipped', 'manual', 'rejected'].includes(q.status) ? `<button class="iconbtn" data-qretry="${q.fid}" title="Try again">${svg('retry')}</button>` : ''}
       ${q.status !== 'installed' && q.status !== 'active' ? `<button class="iconbtn" data-qdrop="${q.fid}" title="Remove from queue">${svg('x')}</button>` : ''}</div></div>`;
   }).join('') : `<div class="empty">${d.queue.length ? 'Nothing in this view.' : 'The queue is empty. Paste some Nexus links on the left.'}</div>`;
   const pend = d.queue.filter(q => q.status === 'pending');
@@ -301,6 +302,71 @@ async function addLinks(text) {
   } catch (e) { toast(String(e), 'err'); }
   btn.disabled = false; btn.textContent = 'Add to queue';
   loadQueue();
+}
+
+/* ---------- install options (FOMOD) ---------- */
+// Walks a mod's option pages. Choices are {"step.group": [option indexes]}; the backend re-evaluates
+// which pages and options apply after every click.
+const OPT_RULE = { SelectExactlyOne: 'Pick one', SelectAtMostOne: 'Pick one or none', SelectAtLeastOne: 'Pick at least one',
+  SelectAll: 'All included', SelectAny: 'Pick any' };
+async function chooseOptions({ fid = null, path = null }) {
+  const first = await api.options_open(fid, path);
+  if (!first || first.error) { toast((first && first.error) || 'Could not open the install options.', 'err'); return false; }
+  let v = first, page = 0;
+  const title = first.title;
+  return new Promise(res => {
+    const finish = async ok => {
+      closeModal();
+      if (!ok) { await api.options_cancel(); res(false); return; }
+      const r = await runJob('toggle', await api.options_install(v.choices), 'Installing ' + title);
+      res(!!(r && !r.error));
+    };
+    const optHtml = (g, o, i) => {
+      const locked = o.type === 'NotUsable' || o.type === 'Required' || g.type === 'SelectAll';
+      const tag = o.body ? '<span class="chip g">Your body</span>' : o.type === 'Recommended' ? '<span class="chip y">Recommended</span>'
+        : o.type === 'Required' ? '<span class="chip">Required</span>' : '';
+      return `<button class="opt${g.picked.includes(i) ? ' on' : ''}${o.type === 'NotUsable' ? ' off' : ''}" data-g="${g.key}" data-i="${i}"${locked ? ' disabled' : ''}>
+        ${o.image ? `<img src="${o.image}" alt="">` : ''}<div class="on2"><b>${esc(o.name)}</b>${tag}</div>
+        ${o.desc && o.desc !== o.name ? `<small>${esc(o.desc)}</small>` : ''}</button>`;
+    };
+    const draw = () => {
+      page = Math.max(0, Math.min(page, v.pages.length - 1));
+      const p = v.pages[page];
+      const last = page >= v.pages.length - 1;
+      const m = modal(`<div class="kicker">INSTALL OPTIONS · STEP ${Math.min(page + 1, v.pages.length)} OF ${v.pages.length}</div>
+        <h2>${esc(title)}</h2><p>${esc(p ? p.name : 'Nothing to choose. Install the required files?')}</p>
+        <div class="opts">${p ? p.groups.map(g => `<div class="ogroup"><div class="ogh"><b>${esc(g.name)}</b><span>${OPT_RULE[g.type] || ''}</span></div>
+          <div class="ogrid">${g.options.map((o, i) => optHtml(g, o, i)).join('')}</div></div>`).join('') : ''}</div>
+        <div class="toolbar" style="margin:18px 0 0">
+          <button class="btn" data-a="cancel">Cancel</button><div style="flex:1"></div>
+          ${page ? '<button class="btn" data-a="back">Back</button>' : ''}
+          <button class="btn primary" data-a="${last ? 'install' : 'next'}">${last ? 'Install' : 'Next'}</button></div>`);
+      m.classList.add('wide');
+      $$('.opt', m).forEach(b => b.onclick = async () => {
+        const g = p.groups.find(x => x.key === b.dataset.g), i = +b.dataset.i;
+        const single = g.type === 'SelectExactlyOne' || g.type === 'SelectAtMostOne';
+        let picked;
+        if (single) picked = g.picked.includes(i) && g.type === 'SelectAtMostOne' ? [] : [i];
+        else picked = g.picked.includes(i) ? g.picked.filter(x => x !== i) : g.picked.concat(i);
+        if (g.type === 'SelectAtLeastOne' && !picked.length) picked = [i];
+        // Later pages can depend on this choice, so forget what was picked after this page.
+        const keep = {};
+        Object.entries(v.choices).forEach(([k, val]) => { if (+k.split('.')[0] <= p.index) keep[k] = val; });
+        keep[g.key] = picked;
+        v = await api.options_view(keep);
+        draw();
+        const again = $(`.opt[data-g="${g.key}"][data-i="${i}"]`);
+        if (again) again.focus();
+      });
+      $$('[data-a]', m).forEach(b => b.onclick = () => {
+        const a = b.dataset.a;
+        if (a === 'cancel') finish(false);
+        else if (a === 'install') finish(true);
+        else { page += a === 'next' ? 1 : -1; draw(); }
+      });
+    };
+    draw();
+  });
 }
 
 /* ---------- updates ---------- */
@@ -352,6 +418,8 @@ const SETTING_ROWS = [
   ['intro', 'Startup animation', 'Show the boot sequence when Daemon opens.', 'bool'],
   ['background', 'Background', 'Pictures that fade behind the app.', 'choice',
     [['official', 'Official'], ['auto', 'Official + my Steam shots'], ['own', 'My Steam shots'], ['off', 'Off']]],
+  ['body', 'Body', 'Picked first when a mod asks which body to install for.', 'choice',
+    [['', 'None'], ['EBB', 'EBB'], ['Vanilla', 'Vanilla'], ['Solo', 'Solo'], ['Angel', 'Angel'], ['Lush', 'Lush']]],
 ];
 function settingsHtml(s) {
   return SETTING_ROWS.map(([k, t, d, kind, opts]) => `<div class="setrow"><div class="t"><b>${t}</b><span>${kind === 'path' ? esc(s[k] || 'Not set') : d}</span></div>
@@ -417,7 +485,7 @@ async function nextBackground() {
 function wire() {
   $('#navlist').innerHTML = PAGES.map(([k, t]) => `<div class="navitem" data-p="${k}">${svg(k)}<span>${t}</span><span class="count"></span></div>`).join('');
   document.addEventListener('click', async e => {
-    const t = e.target.closest('[data-choice] > button,[data-p],[data-go],[data-open],[data-win],[data-toggle],[data-key],[data-apply],[data-resave],[data-del],[data-qretry],[data-qdrop],[data-restore],[data-browse],[data-setbool],[data-act],#prof-new');
+    const t = e.target.closest('[data-choice] > button,[data-p],[data-go],[data-open],[data-win],[data-toggle],[data-key],[data-apply],[data-resave],[data-del],[data-qretry],[data-qopts],[data-qdrop],[data-restore],[data-browse],[data-setbool],[data-act],#prof-new');
     if (!t) return;
     const d = t.dataset;
     if (t.tagName === 'A') e.preventDefault();
@@ -433,6 +501,7 @@ function wire() {
     else if (d.del) { if (await ask('Delete ' + d.del + '?', 'Only the profile is deleted. Your mods stay as they are.', 'Delete', true)) { await api.delete_profile(d.del); loadProfiles(); } }
     else if (t.id === 'prof-new') { const n = await prompt2('New profile', 'Name this set of mods.'); if (n) { const r = await api.save_profile(n); r ? toast(r, 'err') : loadProfiles(); } }
     else if (d.qretry) { await api.queue_retry(d.qretry); loadQueue(); }
+    else if (d.qopts) { await chooseOptions({ fid: d.qopts }); loadQueue(); }
     else if (d.qdrop) { const r = await api.queue_drop(d.qdrop); r ? toast(r, 'err') : loadQueue(); }
     else if (d.restore) { if (await ask('Restore this backup?', 'Your current saves are backed up first, then replaced with ' + d.restore + '.', 'Restore', true)) { await runJob('saves', await api.restore_saves(d.restore), 'Restoring saves'); loadSaves(); } }
     else if (d.browse) { if (await api.browse(d.browse)) { toast('Saved.', 'ok'); state.page === 'home' ? loadHome() : loadSettings(); } }
@@ -460,7 +529,13 @@ function wire() {
     if (keys.length > 3 && !await ask(`Turn off ${keys.length} mods?`, 'Their files move aside. Turn them back on any time.', 'Turn off')) return;
     toggleMods(keys, false);
   };
-  $('#lib-install').onclick = async () => { const started = await api.install_archives(); if (started !== false) { await runJob('toggle', started, 'Installing archives'); loadLibrary(); } };
+  $('#lib-install').onclick = async () => {
+    const started = await api.install_archives();
+    if (started === false) return;
+    const r = await runJob('toggle', started, 'Installing archives');
+    for (const path of (r && r.options) || []) await chooseOptions({ path });
+    loadLibrary();
+  };
 
   $('#q-add').onclick = () => addLinks($('#q-links').value);
   $('#q-file').onclick = async () => { const t = await api.open_list(); if (t) addLinks(t); };

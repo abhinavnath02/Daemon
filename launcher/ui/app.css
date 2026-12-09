@@ -274,6 +274,22 @@ select.field option { background: var(--panel-solid); }
 .modal-bg.on .modal { transform: none; }
 .modal h2 { margin: 0 0 8px; font: 800 20px Orbitron; letter-spacing: 1.5px; }
 .modal p { color: var(--muted); margin: 0 0 16px; }
+.modal.wide { width: 860px; max-height: 88vh; display: flex; flex-direction: column; }
+.opts { overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+.ogroup { margin-bottom: 16px; }
+.ogh { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.ogh b { font: 700 13px Orbitron; letter-spacing: 1px; }
+.ogh span { color: var(--muted); font-size: 12px; }
+.ogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.opt { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 10px; cursor: pointer; color: var(--text);
+  background: rgba(255,255,255,.03); border: 1px solid var(--line2); transition: border-color .15s, background .15s; font: inherit; }
+.opt:hover:not(:disabled), .opt:focus-visible { border-color: var(--text); outline: none; }
+.opt.on { border-color: var(--yellow); background: var(--yellow-dim); box-shadow: 0 0 0 1px var(--yellow) inset; }
+.opt:disabled { cursor: default; }
+.opt.off { opacity: .35; }
+.opt img { width: 100%; aspect-ratio: 16/10; object-fit: cover; background: #000; }
+.opt .on2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.opt small { color: var(--muted); font-size: 12px; line-height: 1.35; max-height: 4.1em; overflow: hidden; }
 .progress { height: 6px; background: #1d2231; overflow: hidden; margin: 14px 0 8px; }
 .progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--yellow), #fff7a0); box-shadow: 0 0 14px var(--yellow); transition: width .3s; }
 .progress.indet i { width: 35%; animation: indet 1.1s infinite var(--ease); }
