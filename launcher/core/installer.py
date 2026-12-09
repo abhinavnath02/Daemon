@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import winreg
 
@@ -160,6 +161,25 @@ def uninstall(key):
     return len(files)
 
 
+def _close_dialogs(pid, stop):
+    """Close any window the given process opens (scc's error message box) until stop is set."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    WM_CLOSE = 0x0010
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def each(hwnd, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(hwnd):
+            user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+        return True
+    cb = proc(each)
+    while not stop.wait(0.15):
+        user32.EnumWindows(cb, 0)
+
+
 def compiles():
     """Compile all scripts into a temp cache; the game's own cache is left alone."""
     t = pathlib.Path(tempfile.mkdtemp(prefix='scc', dir=W))
@@ -168,9 +188,21 @@ def compiles():
         plugins = [p for p in sorted((G / 'red4ext/plugins').iterdir())
                    if p.is_dir() and any(p.rglob('*.reds'))]
         (t / 'paths.txt').write_text('\n'.join(str(p) for p in plugins) + '\n')
-        r = subprocess.run([str(G / 'engine/tools/scc.exe'), '-compile', str(G / 'r6/scripts'),
-                            '-customCacheDir', str(t), '-compilePathsFile', str(t / 'paths.txt')],
-                           capture_output=True, text=True, errors='replace', creationflags=NO_WINDOW)
+        p = subprocess.Popen([str(G / 'engine/tools/scc.exe'), '-compile', str(G / 'r6/scripts'),
+                              '-customCacheDir', str(t), '-compilePathsFile', str(t / 'paths.txt')],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors='replace',
+                             creationflags=NO_WINDOW)
+        # scc shows a "Compilation error" box on failure and waits for OK; close it so checks never hang.
+        stop = threading.Event()
+        threading.Thread(target=_close_dialogs, args=(p.pid, stop), daemon=True).start()
+        try:
+            out, err = p.communicate(timeout=300)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out, err = p.communicate()
+        finally:
+            stop.set()
+        r = subprocess.CompletedProcess(p.args, p.returncode, out, err)
         global LAST_COMPILE_ERROR, LAST_COMPILE_FILES
         LAST_COMPILE_FILES = set()
         if r.returncode:
