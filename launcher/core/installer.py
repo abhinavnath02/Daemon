@@ -14,6 +14,7 @@ from . import config, fomod
 
 G = W = Z = None
 LAST_COMPILE_ERROR = ''
+LAST_COMPILE_FILES = set()   # game-relative .reds paths (lowercase) the last failed compile complained about
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
@@ -170,13 +171,28 @@ def compiles():
         r = subprocess.run([str(G / 'engine/tools/scc.exe'), '-compile', str(G / 'r6/scripts'),
                             '-customCacheDir', str(t), '-compilePathsFile', str(t / 'paths.txt')],
                            capture_output=True, text=True, errors='replace', creationflags=NO_WINDOW)
+        global LAST_COMPILE_ERROR, LAST_COMPILE_FILES
+        LAST_COMPILE_FILES = set()
         if r.returncode:
-            names = re.findall(r'^- (.+)$', r.stdout + r.stderr, re.M)
-            global LAST_COMPILE_ERROR
-            LAST_COMPILE_ERROR = ', '.join(names) or 'see r6\\logs'
+            text = r.stdout + r.stderr
+            log = G / 'r6/logs/redscript_rCURRENT.log'
+            if log.exists():
+                text += log.read_text(encoding='utf-8', errors='replace')
+            names = re.findall(r'^- (.+)$', text, re.M)
+            LAST_COMPILE_ERROR = ', '.join(dict.fromkeys(names)) or 'see r6\\logs'
+            groot = str(G.resolve()).lower().rstrip('\\') + '\\'
+            for p in re.findall(r'\[ERROR[^\]]*\][^\n]*?At (.+?\.reds):\d+', text):
+                p = p.strip().replace('/', '\\').lower()
+                LAST_COMPILE_FILES.add(p[len(groot):] if p.startswith(groot) else p)
         return r.returncode == 0
     finally:
         shutil.rmtree(t, ignore_errors=True)
+
+
+def blame(keys):
+    """Which of these installed mods own a file the last failed compile complained about."""
+    log = load(W / 'installed.json')
+    return [k for k in keys if any(f.lower() in LAST_COMPILE_FILES for f in log.get(k, []))]
 
 
 def archives(d):
