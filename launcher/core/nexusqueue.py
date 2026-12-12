@@ -86,6 +86,7 @@ def add(text, group='', with_requirements=True, with_optional=False):
     rows = cp.rows()
     have_mod = {r['mod_id'] for r in rows} | FRAMEWORK_IDS
     have_pair = {(r['mod_id'], r['file_id']) for r in rows}
+    taken = {r['name'] for r in rows}   # install names; a second file of one mod needs its own
     meta = load_meta()
     found, notes = parse(text)
     new_rows = []
@@ -97,6 +98,9 @@ def add(text, group='', with_requirements=True, with_optional=False):
         if (mid, fid) in have_pair:
             return
         label = re.sub(r'[\r\n,]+', ' ', name).strip()
+        if label in taken:
+            label = re.sub(r'[\r\n,]+', ' ', f'{name} - {f["name"]}').strip()
+        taken.add(label)
         new_rows.append([group, label, mid, fid])
         have_pair.add((mid, fid))
         have_mod.add(mid)

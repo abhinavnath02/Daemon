@@ -212,6 +212,8 @@ def compiles():
                 text += log.read_text(encoding='utf-8', errors='replace')
             names = re.findall(r'^- (.+)$', text, re.M)
             LAST_COMPILE_ERROR = ', '.join(dict.fromkeys(names)) or 'see r6\\logs'
+            if (r.returncode & 0xFFFFFFFF) >= 0xC0000000 or 'overflowed its stack' in text:
+                LAST_COMPILE_ERROR = 'the script compiler crashed'
             groot = str(G.resolve()).lower().rstrip('\\') + '\\'
             for p in re.findall(r'\[ERROR[^\]]*\][^\n]*?At (.+?\.reds):\d+', text):
                 p = p.strip().replace('/', '\\').lower()

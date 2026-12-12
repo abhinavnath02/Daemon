@@ -222,26 +222,53 @@ class Runner:
             else:
                 # Remove only the new mods the compiler names; guess newest-first only if it names none we own.
                 blamed = set(cp.blame([n for _, n in scripts]))
-                suspects = [s for s in scripts if s[1] in blamed] if blamed else list(reversed(scripts))
-                if not blamed and cp.LAST_COMPILE_FILES:
+                if blamed:
+                    suspects = [s for s in scripts if s[1] in blamed]
+                    why = cp.LAST_COMPILE_ERROR
+                elif cp.LAST_COMPILE_FILES:
                     suspects = []
                     self.say(f'Scripts fail in mods that were already installed ({cp.LAST_COMPILE_ERROR}). '
                              'Nothing new was removed; see Health.')
+                else:
+                    self.say(f'The script check failed without naming a mod ({cp.LAST_COMPILE_ERROR}). '
+                             'Testing the new mods one at a time...')
+                    suspects, why = self._isolate(scripts), cp.LAST_COMPILE_ERROR
                 for fid, name in suspects:
                     cp.uninstall(name)
                     st[fid] = 'rejected'
                     cp.save(cp.W / 'state.json', st)
-                    nq.set_msg(fid, 'Removed: its scripts do not compile with this game version or your other mods'
-                               + (f' ({cp.LAST_COMPILE_ERROR}).' if blamed else '.'))
+                    nq.set_msg(fid, f'Removed: its scripts do not compile with this game version or your other mods ({why}).')
                     self.say(f'Removed {name}: its scripts do not compile.')
                     installed -= 1
-                    if not blamed and cp.compiles():
-                        break
-                if blamed and not cp.compiles():
+                if suspects and not cp.compiles():
                     self.say(f'Scripts still fail ({cp.LAST_COMPILE_ERROR}); see Health.')
         self.phase = ''
         self.say(f'Install finished: {installed} installed.')
         a.status_cache.pop('scripts', None)
+
+
+    def _isolate(self, scripts):
+        """Switch the new script mods off, then back on in install order; return the ones that break compiling."""
+        names = [n for _, n in scripts if n in manager.load()]
+        for n in names:
+            manager.set_enabled(n, False)
+        if not cp.compiles():
+            for n in names:
+                manager.set_enabled(n, True)
+            self.say('Scripts fail even without the new mods; nothing new was removed. See Health.')
+            return []
+        bad = []
+        for fid, name in scripts:
+            if name not in names:
+                continue
+            manager.set_enabled(name, True)
+            if not cp.compiles():
+                bad.append((fid, name))
+                self.say(f'{name} breaks the script check ({cp.LAST_COMPILE_ERROR}).')
+                manager.set_enabled(name, False)  # keep it out while the rest are tested
+        for _, name in bad:
+            manager.set_enabled(name, True)  # back in place so the caller's uninstall removes it cleanly
+        return bad
 
 
 class Api:
