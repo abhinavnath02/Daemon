@@ -1,5 +1,6 @@
 """Install, remove and script-check mods. Every file a mod adds is recorded, so removal is exact."""
 import csv
+import hashlib
 import json
 import os
 import pathlib
@@ -123,9 +124,11 @@ def install(archive, key, choices=None):
             if not (G / r).resolve().is_relative_to(groot):
                 raise ValueError(f'path escapes the game folder: {r}')
         done = []
+        others = _owned_by_others(log, key)
         for f, r in items:
             d = G / r
             bk = W / 'backup' / r
+            _keep_replaced(key, r, d, others)
             if d.exists() and d.read_bytes() != f.read_bytes():
                 pass  # original kept in backup/
                 if not bk.exists():
@@ -141,12 +144,32 @@ def install(archive, key, choices=None):
         shutil.rmtree(t, ignore_errors=True)
 
 
+def _replaced_dir(key):
+    return W / 'replaced' / hashlib.sha1(key.encode('utf-8')).hexdigest()[:16]
+
+
+def _owned_by_others(log, key):
+    return {p for k, v in log.items() if k != key for p in v}
+
+
+def _keep_replaced(key, r, d, others):
+    """Before a mod overwrites a file another mod owns, keep that copy so removing this mod puts it back."""
+    if str(r) in others and d.exists():
+        keep = _replaced_dir(key) / r
+        if not keep.exists():
+            keep.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(d, keep)
+
+
 def uninstall(key):
     log = load(W / 'installed.json')
     files = log.pop(key, [])
     shared = {p for v in log.values() for p in v}
+    kept = _replaced_dir(key)
     for r in files:
         if r in shared:
+            if (kept / r).exists():
+                shutil.copy2(kept / r, G / r)  # the other mod's copy this one had overwritten
             continue
         d, bk = G / r, W / 'backup' / r
         if bk.exists():
@@ -157,6 +180,7 @@ def uninstall(key):
                 if parent == G or any(parent.iterdir()):
                     break
                 parent.rmdir()
+    shutil.rmtree(kept, ignore_errors=True)
     save(W / 'installed.json', log)
     return len(files)
 
@@ -281,8 +305,10 @@ def _install_zip(archive, key, choices=None):
         for f, r in items:
             if not (G / r).resolve().is_relative_to(G.resolve()):
                 raise ValueError(f'path escapes the game folder: {r}')
+        others = _owned_by_others(log, key)
         for f, r in items:
             d, bk = G / r, W / 'backup' / r
+            _keep_replaced(key, r, d, others)
             if d.exists() and d.read_bytes() != f.read_bytes() and not bk.exists():
                 bk.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(d, bk)
